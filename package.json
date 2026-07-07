@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.0",
-    "better-sqlite3": "^11.10.0",
+    "better-sqlite3": "^12.11.1",
     "jose": "^6.2.3",
     "nanoid": "^5.1.16",
     "next": "16.2.9",
