@@ -1,3 +1,11 @@
+export function FileMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M3 1.75C3 1.34 3.34 1 3.75 1h5.69c.2 0 .39.08.53.22l2.81 2.81c.14.14.22.33.22.53v9.69c0 .41-.34.75-.75.75H3.75A.75.75 0 013 14.25V1.75zm1.5.75v11h7v-8.5H9.25a.75.75 0 01-.75-.75V2.5H4.5zM10 2.81V4h1.19L10 2.81z" />
+    </svg>
+  );
+}
+
 export function GitHubMark({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
