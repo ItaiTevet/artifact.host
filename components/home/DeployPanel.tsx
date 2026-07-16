@@ -4,7 +4,8 @@ import { useState, useEffect, useRef, type KeyboardEvent, type DragEvent } from 
 import { validateDeployInput, type Ttl, type Visibility } from '@/lib/web/deploy';
 import { deployErrorMessage } from '@/lib/web/errors';
 import { getAccessToken, getAccountEmail } from '@/lib/web/auth';
-import { validateUploadFile } from '@/lib/web/upload';
+import { validateUploadFile, formatFileSize } from '@/lib/web/upload';
+import { FileMark } from '@/components/ui/icons';
 import { ResultCard, type DeployResult } from './ResultCard';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { HtmlEditor } from '@/components/ui/HtmlEditor';
@@ -26,6 +27,7 @@ export function DeployPanel() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DeployResult | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [attachedFile, setAttachedFile] = useState<{ name: string; size: number; content: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function loadFile(file: File | undefined) {
@@ -33,7 +35,10 @@ export function DeployPanel() {
     const check = validateUploadFile({ name: file.name, size: file.size, type: file.type });
     if (!check.ok) { setError(check.error); return; }
     const reader = new FileReader();
-    reader.onload = () => { setError(null); setContent(String(reader.result ?? '')); };
+    reader.onload = () => {
+      setError(null);
+      setAttachedFile({ name: file.name, size: file.size, content: String(reader.result ?? '') });
+    };
     reader.onerror = () => setError('Couldn’t read that file. Try again.');
     reader.readAsText(file);
   }
@@ -58,7 +63,8 @@ export function DeployPanel() {
 
   async function deploy() {
     setError(null);
-    const check = validateDeployInput({ content, visibility, password });
+    const effectiveContent = attachedFile ? attachedFile.content : content;
+    const check = validateDeployInput({ content: effectiveContent, visibility, password });
     if (!check.ok) { setError(check.error); return; }
     setBusy(true);
     try {
@@ -69,7 +75,7 @@ export function DeployPanel() {
 
       // 'restricted' is applied as a follow-up PATCH (the deploy endpoint takes public/password).
       const deployVisibility = visibility === 'restricted' ? 'public' : visibility;
-      const body: Record<string, unknown> = { content, ttl, visibility: deployVisibility };
+      const body: Record<string, unknown> = { content: effectiveContent, ttl, visibility: deployVisibility };
       if (deployVisibility === 'password' && password) body.password = password;
 
       const res = await fetch('/api/deploy', { method: 'POST', headers, body: JSON.stringify(body) });
@@ -107,12 +113,12 @@ export function DeployPanel() {
     }
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); void deploy(); }
   }
 
   function reset() {
-    setResult(null); setContent(''); setError(null); setPassword(''); setAllowlist([]); setCommentsEnabled(false);
+    setResult(null); setContent(''); setAttachedFile(null); setError(null); setPassword(''); setAllowlist([]); setCommentsEnabled(false);
   }
 
   if (result) return <ResultCard result={result} onReset={reset} />;
@@ -124,16 +130,37 @@ export function DeployPanel() {
         onDrop={onDrop}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
+        onKeyDown={attachedFile ? onKeyDown : undefined}
       >
-        <HtmlEditor
-          variant="light"
-          value={content}
-          onValueChange={setContent}
-          onKeyDown={onKeyDown}
-          placeholder="Paste your HTML — or drop a file..."
-        />
+        {attachedFile ? (
+          <div className={styles.attachment} data-testid="attached-file">
+            <FileMark size={16} />
+            <div className={styles.fileMeta}>
+              <span className={styles.fileName}>{attachedFile.name}</span>
+              <span className={styles.fileSize}>{formatFileSize(attachedFile.size)}</span>
+            </div>
+            <button
+              type="button"
+              className={styles.removeFile}
+              aria-label={`Remove attached file ${attachedFile.name}`}
+              onClick={() => setAttachedFile(null)}
+            >×</button>
+          </div>
+        ) : (
+          <HtmlEditor
+            variant="light"
+            value={content}
+            onValueChange={setContent}
+            onKeyDown={onKeyDown}
+            placeholder="Paste your HTML — or drop a file..."
+          />
+        )}
         <div className={styles.hint}>⌘↵ deploy</div>
-        {dragging && <div className={styles.dropOverlay}>Drop your HTML file to load it</div>}
+        {dragging && (
+          <div className={styles.dropOverlay}>
+            {attachedFile ? 'Drop to replace the attached file' : 'Drop your HTML file to load it'}
+          </div>
+        )}
         <input
           ref={fileInputRef}
           data-testid="upload-input"

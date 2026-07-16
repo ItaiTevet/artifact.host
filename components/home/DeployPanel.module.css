@@ -24,6 +24,13 @@
   border-radius: 3px; pointer-events: none; text-align: center; padding: 0 16px;
 }
 .fileInput { display: none; }
+/* min-height matches the editor's 140px so swapping editor ↔ card doesn't shift the layout. */
+.attachment { display: flex; align-items: center; gap: 11px; min-height: 140px; padding: 15px; font-family: var(--mono); color: var(--ink-2); box-sizing: border-box; }
+.fileMeta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fileName { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.fileSize { font-size: 11px; color: var(--ink-3); }
+.removeFile { margin-left: auto; background: none; border: 1px solid var(--rule); border-radius: 999px; width: 24px; height: 24px; line-height: 1; font-family: var(--mono); font-size: 14px; color: var(--ink-3); cursor: pointer; flex-shrink: 0; }
+.removeFile:hover { border-color: var(--ink-2); color: var(--ink); }
 .browse {
   display: inline-block; margin: -6px 0 13px; padding: 0; background: none; border: none;
   font-family: var(--mono); font-size: 11px; color: var(--ink-3); cursor: pointer; letter-spacing: .02em;

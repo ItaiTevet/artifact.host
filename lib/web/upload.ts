@@ -13,3 +13,11 @@ export function validateUploadFile(file: UploadFileMeta): UploadValidation {
   if (file.size > MAX_BYTES) return { ok: false, error: 'That file is too large (4.5 MB max).' };
   return { ok: true };
 }
+
+/** Human-readable file size for the attachment card: "512 B", "12.4 KB", "1.2 MB".
+ *  No GB case — uploads are capped at 4.5 MB by validateUploadFile. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'KB'] : [bytes / (1024 * 1024), 'MB'];
+  return `${value.toFixed(1).replace(/\.0$/, '')} ${unit}`;
+}

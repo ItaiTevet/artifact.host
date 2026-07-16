@@ -22,6 +22,11 @@ function typeHtml(html: string) {
   fireEvent.change(ta, { target: { value: html } });
 }
 
+function attachFile(name = 'page.html', contents = '<h1>hi</h1>') {
+  const input = screen.getByTestId('upload-input') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [new File([contents], name, { type: 'text/html' })] } });
+}
+
 describe('DeployPanel', () => {
   it('posts the right payload and swaps to the result card on success', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(
@@ -84,21 +89,65 @@ describe('DeployPanel', () => {
     expect(screen.getByText(/Paste some HTML first/i)).toBeTruthy();
   });
 
-  it('loads a browsed .html file into the editor', async () => {
+  it('shows an attachment card for a browsed file instead of loading its content into the editor', async () => {
     render(<DeployPanel />);
-    const input = screen.getByTestId('upload-input') as HTMLInputElement;
-    const file = new File(['<h1>hi</h1>'], 'page.html', { type: 'text/html' });
-    fireEvent.change(input, { target: { files: [file] } });
-    const ta = screen.getByPlaceholderText(/Paste your HTML/i) as HTMLTextAreaElement;
-    await waitFor(() => expect(ta.value).toContain('<h1>hi</h1>'));
+    attachFile('page.html', '<h1>hi</h1>');
+    await waitFor(() => expect(screen.getByText('page.html')).toBeTruthy());
+    expect(screen.getByText('11 B')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /remove attached file page\.html/i })).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/Paste your HTML/i)).toBeNull();
   });
 
-  it('rejects a non-HTML file with an error and does not load it', async () => {
+  it('deploys the attached file’s content, taking precedence over typed HTML', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(
+      JSON.stringify({ slug: 'x7k2', url: 'https://artifact.host/a/x7k2', edit_token: 'tok', expires_at: '2099-01-01T00:00:00Z' }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DeployPanel />);
+    typeHtml('<p>typed</p>');
+    attachFile('page.html', '<h1>from-file</h1>');
+    await waitFor(() => expect(screen.getByTestId('attached-file')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /Deploy artifact/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init.body as string).content).toBe('<h1>from-file</h1>');
+  });
+
+  it('removing the attachment restores the editor with previously typed content', async () => {
+    render(<DeployPanel />);
+    typeHtml('<p>typed</p>');
+    attachFile();
+    await waitFor(() => expect(screen.getByTestId('attached-file')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /remove attached file/i }));
+    const ta = screen.getByPlaceholderText(/Paste your HTML/i) as HTMLTextAreaElement;
+    expect(ta.value).toBe('<p>typed</p>');
+    expect(screen.queryByTestId('attached-file')).toBeNull();
+  });
+
+  it('⌘↵ deploys while a file is attached', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ slug: 'x7k2', url: 'https://artifact.host/a/x7k2', edit_token: 'tok', expires_at: '2099-01-01T00:00:00Z' }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DeployPanel />);
+    attachFile();
+    await waitFor(() => expect(screen.getByTestId('attached-file')).toBeTruthy());
+    fireEvent.keyDown(screen.getByTestId('attached-file'), { key: 'Enter', metaKey: true });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  });
+
+  it('rejects a non-HTML file with an error and does not attach it', async () => {
     render(<DeployPanel />);
     const input = screen.getByTestId('upload-input') as HTMLInputElement;
     const file = new File(['x'], 'photo.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(screen.getByText(/html file/i)).toBeTruthy());
+    expect(screen.queryByTestId('attached-file')).toBeNull();
     const ta = screen.getByPlaceholderText(/Paste your HTML/i) as HTMLTextAreaElement;
     expect(ta.value).toBe('');
   });
