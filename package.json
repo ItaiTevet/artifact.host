@@ -13,11 +13,11 @@
     "e2e:browser:mobile": "playwright test --project=mobile"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.110.0",
+    "@supabase/supabase-js": "^2.110.7",
     "better-sqlite3": "^11.10.0",
     "jose": "^6.2.3",
     "nanoid": "^5.1.16",
-    "next": "16.2.9",
+    "next": "16.2.10",
     "pg": "^8.22.0",
     "prismjs": "^1.30.0",
     "qrcode": "^1.5.4",
